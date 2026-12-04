@@ -35,7 +35,7 @@ TrayManager::TrayManager(QObject *parent)
     m_trayMenu = new QMenu();
 
     // Пункт меню "Вихід"
-    m_exitAction = new QAction("Вихід", this);
+    m_exitAction = new QAction("Exit", this);
     connect(m_exitAction, &QAction::triggered, this, &TrayManager::onExitAction);
     m_trayMenu->addAction(m_exitAction);
 
@@ -254,7 +254,7 @@ void TrayManager::updateStatus(bool connectedToPLC, bool hasClient)
     if (hasClient)
         pythonStatus = "connected";
     else
-        pythonStatus = "no connectionя";
+        pythonStatus = "no connection";
 
 
     // ---------------------------------------------------------
@@ -263,8 +263,8 @@ void TrayManager::updateStatus(bool connectedToPLC, bool hasClient)
     m_trayIcon->setToolTip(
         QString(
             "ModBusBridgeService\n"
-            "ПЛК: %1\n"
-            "Python: %2"
+            "PLC: %1\n"
+            "Program: %2"
             )
             .arg(plcStatus)
             .arg(pythonStatus)

@@ -159,6 +159,13 @@ int main(int argc, char *argv[])
         &ModBusClient::logMessage,
         [](const QString &message)
         {
+            if (message.startsWith("Request sent") ||
+                message.startsWith("Response received") ||
+                message.startsWith("Reading") ||
+                message.startsWith("Recording") ||
+                message.startsWith("Writing"))
+                return;
+
             logMessage(
                 "[LOG] " + message
                 );
@@ -224,13 +231,53 @@ int main(int argc, char *argv[])
     // If PLC is unavailable, ModBusClient will continue using its reconnect
     // mechanism.
     // ------------------------------------------------------------------------
-    if (!client->connectToPLC())
+    // if (!client->connectToPLC())
+    // {
+    //     logMessage(
+    //         "[SYSTEM] Failed to initiate connection to PLC"
+    //         );
+    // }
+    // ========================================================================
+    // 3. LOCAL PYTHON SERVER — ПЕРШИМ, до будь-якої роботи з ПЛК.
+    //    Якщо порт 12345 зайнятий, уже працює інший екземпляр Bridge:
+    //    цей екземпляр не повинен підключатися до ПЛК і писати регістри.
+    // ========================================================================
+    LocalServer *server = applicationController.localServer();
+
+    //QObject::connect(server, &LocalServer::logMessage, &logMessage);
+    QObject::connect(
+        server,
+        &LocalServer::logMessage,
+        [](const QString &message)
+        {
+            // Кожен пакет від/до Python не логуємо (п. 2.11)
+            if ((message.startsWith("Received ") && message.endsWith(" bytes")) ||
+                message.startsWith("Broadcast sent to client"))
+                return;
+
+            logMessage(message);
+        }
+        );
+
+    if (!server->start(12345))
     {
-        logMessage(
-            "[SYSTEM] Failed to initiate connection to PLC"
-            );
+        logMessage("[SYSTEM] Port 12345 is busy (another Bridge instance?). Exiting.");
+        return 2;                       // окремий код: «порт зайнятий»
     }
 
+    // ========================================================================
+    // 4. PLC CONNECTION
+    // ========================================================================
+    client->setConnectionParams(ip, port);
+    client->setTimeout(2000);
+    client->setUnitId(1);
+    client->setWordOrder(true);
+    //client->setAddressOffset(-1);       // перевірено на ПЛК 20.11 (п. 1.5)
+
+    if (!client->connectToPLC())
+    {
+        logMessage("[SYSTEM] Failed to initiate connection to PLC");
+    }
 
     // ========================================================================
     // 4. LOCAL PYTHON SERVER
@@ -241,23 +288,23 @@ int main(int argc, char *argv[])
     // main.cpp only starts the server and connects operational logging.
     // ========================================================================
 
-    LocalServer *server =
-        applicationController.localServer();
+    // LocalServer *server =
+    //     applicationController.localServer();
 
 
-    QObject::connect(
-        server,
-        &LocalServer::logMessage,
-        &logMessage
-        );
+    // QObject::connect(
+    //     server,
+    //     &LocalServer::logMessage,
+    //     &logMessage
+    //     );
 
 
-    if (!server->start(12345))
-    {
-        logMessage(
-            "[SYSTEM] Failed to start local server"
-            );
-    }
+    // if (!server->start(12345))
+    // {
+    //     logMessage(
+    //         "[SYSTEM] Failed to start local server"
+    //         );
+    // }
 
 
     // ========================================================================

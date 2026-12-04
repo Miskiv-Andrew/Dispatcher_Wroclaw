@@ -807,7 +807,7 @@ void LocalServer::processJson(const QJsonObject &json)
         }
 
         // Request current tank states after processing a write command.
-        emit requestFullness();
+        //emit requestFullness();
 
         return;
     }
